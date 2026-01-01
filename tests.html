@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Scriban Editor - Unit Tests</title>
+    <style>
+        body {
+            background: #121212;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', sans-serif;
+            padding: 40px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            border-bottom: 2px solid #333;
+            padding-bottom: 10px;
+        }
+
+        #test-container {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>🧪 Scriban Logic Test Suite</h1>
+    <p>Verifying Tokenizer, Recursive Descent Analyzer, and Autocomplete logic.</p>
+
+    <div id="test-container">Loading...</div>
+
+    <!-- Monaco is required because completion provider uses monaco.languages.CompletionItemKind -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs/loader.min.js"></script>
+
+    <script type="module">
+        import { ScribanTestSuite } from './tests/scriban-tests.js';
+
+        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs' } });
+
+        require(['vs/editor/editor.main'], function () {
+            // Wait for Monaco to load before running tests
+            console.log("Monaco loaded, starting tests...");
+            const suite = new ScribanTestSuite('test-container');
+            suite.run();
+        });
+    </script>
+
+</body>
+
+</html>

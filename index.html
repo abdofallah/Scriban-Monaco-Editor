@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Scriban Editor - Multi-Instance Test</title>
+    <style>
+        body {
+            background: #1e1e1e;
+            color: #ccc;
+            font-family: 'Segoe UI', sans-serif;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .grid {
+            display: flex;
+            gap: 20px;
+            flex: 1;
+        }
+
+        .panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #252526;
+            border: 1px solid #333;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            background: #333;
+            padding: 10px 15px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .editor-container {
+            height: 60vh;
+        }
+
+        .controls {
+            padding: 10px;
+            background: #2d2d2d;
+            border-top: 1px solid #333;
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            background: #0e639c;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1177bb;
+        }
+
+        .badge {
+            background: #444;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header">
+        <h2>Scriban Editor <span style="font-weight:normal; font-size: 0.8em; color: #888;">(Multi-Instance Isolation Test)</span></h2>
+    </div>
+
+    <div class="grid">
+        <!-- Instance A: Sales Node -->
+        <div class="panel">
+            <div class="panel-header">
+                <span>Node A: User Query (Sales)</span>
+                <span class="badge">Sales Context</span>
+            </div>
+            <div id="editor-a" class="editor-container"></div>
+            <div class="controls">
+                <button onclick="checkValue('a')">Get Script A</button>
+            </div>
+        </div>
+
+        <!-- Instance B: Support Node -->
+        <div class="panel">
+            <div class="panel-header">
+                <span>Node B: AI Response (Support)</span>
+                <span class="badge">Support Context</span>
+            </div>
+            <div id="editor-b" class="editor-container"></div>
+            <div class="controls">
+                <button onclick="checkValue('b')">Get Script B</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Monaco Loader -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs/loader.min.js"></script>
+
+    <script type="module">
+        import { ScribanEditor } from './src/ScribanEditor.js';
+
+        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs' } });
+
+        const salesContext = [
+            { path: 'customer.name', type: 'string', description: 'Full name of the customer', example: 'Abdullah' },
+            { path: 'customer.age', type: 'number', description: 'Age in years', example: '30' },
+            { path: 'customer.is_vip', type: 'boolean', description: 'True if high value client', example: 'true' },
+            { path: 'orders', type: 'array', description: 'List of recent orders', example: '[...]' }
+        ];
+
+        const supportContext = [
+            { path: 'ticket.id', type: 'number', description: 'Unique Ticket ID', example: '10245' },
+            { path: 'ticket.tags', type: 'array', description: 'Labels assigned to ticket', example: '["urgent", "bug"]' },
+            { path: 'agent.name', type: 'string', description: 'Name of assigned agent', example: 'Sarah' },
+            { path: 'agent.settings.defaultLanguage', type: 'string', description: 'Default angauge of the agent', example: 'en' },
+            { path: 'agent.settings.languages', type: 'array', description: 'Languages of the agent', example: '["en", "ar"]' },
+        ];
+
+        const initialScriptA = `Thanks{{ if customer.is_vip; customer.name; end }}!
+# all valid and correct
+
+Thanks{{ if customer.is_vip; customer.name
+end }}!
+# all valid and correct
+
+Thanks{{ if customer.is_vip
+customer.name; end }}!
+# all valid and correct
+
+Thanks{{ if customer.is_vip
+customer.name
+end }}!
+# all valid and correct
+
+Thanks{{
+if customer.is_vip
+customer.name
+end
+}}!
+# all valid and correct
+
+Thanks{{
+if customer.is_vip
+customer.name
+end
+}}!
+# all valid and correct
+
+Thanks{{
+if customer.is_vip || #does not give error here
+customer.name
+end
+}}!
+# template is invalid but does not give error
+
+Thanks{{
+if customer.is_vip == #does not give error here
+customer.name
+end
+}}!
+# template is invalid but does not give error about missing rhs 
+
+Thanks{{
+if customer.is_vip | # does not give error
+customer.name
+end
+}}!
+# template is invalid but does not give error
+
+Thanks{{
+if (customer.name | string.append) == "test" # does not give error
+customer.name
+end
+}}!
+# template is invalid but does not give error
+
+Thanks{{ if customer.is_vip; customer.name end }}!
+# invalid but gives error at end for newline/; so all correct
+
+Thanks{{ if customer.is_vip customer.name; end }}!
+# invalid but gives error at customer.name for newline/; so all correct
+
+Thanks{{ if customer.is_vip customer.name
+end }}!
+# invalid but gives error at customer.name for newline/; so all correct
+
+Thanks{{ if customer.is_vip
+customer.name end }}!
+# invalid but gives error at end for newline/; so all correct
+
+{{ "test" | string.append }}
+# invalid but gives error got 1 requires 2 arguements so all correct
+
+{{ "test" | string.append "1" }}
+# valid but gives no error so in correct
+
+{{ "test" | string.append "1" | string.replace }}
+# invalid but gives got 1 requires 3 argurments so in correct
+
+{{ "test" | string.append "1" | string.replace "1" }}
+# invalid but gives got 2 requires 3 argurments so in correct
+
+{{ "test" | string.append "1" | string.replace "1" "2" }}
+# valid and gives no errors so in correct
+
+{{ "test" | string.append "1" "2" }}
+# invalid and gives error got 3 requires 2 argurments so all correct
+
+{{ string.append }}
+# invalid but gives error got 0 requires 2 arguements so all correct
+
+{{ string.append "test" "1" }}
+# valid and no errors so all correct
+
+{{ string.append "test" "1" "2" }}
+# invalid and gives error got 3 requires 2 argurments so all correct
+
+{{ for $i orders; end }}
+# invalid and gives error missing in so all correct
+
+{{ for $i in orders; end }}
+# valid and gives no errors so all correct
+
+{{ for $i in orders end }}
+# invalid and gives error missing semicolon/newline so all correct
+
+{{ for $i in orders
+end }}
+# valid and gives no errors so all correct
+
+{{ for $i in orders; $i end }}
+# invalid and gives no error about missing ; or newline so incorrect
+
+{{ for $i in orders
+$i end }}
+# invalid and gives no error about missing ; or newline so incorrect
+
+{{ for $i in orders
+$i
+end }}
+# valid and gives no error so all correct
+
+{{ for $i in orders; for $j in $i.items; $j; end; end; }} 
+# valid but gives error at the last end 'Unexpected keyword 'end'. Missing opening block?' so incorrect
+
+{{ for i in orders }} Outer Text {{ for j in i.items }} Inner Text {{ end }} Back to Outer {{ end }} 
+# valid and gives no error so all correct
+
+{{~ for $i in (4..9) offset:2 ~}}
+ {{ $i }}
+{{~ end ~}}
+
+{{~ for $i in (4..9) limit:2 ~}}
+ {{ $i }}
+{{~ end ~}}
+
+{{~ for $i in (1..3) reversed ~}}
+ {{ $i }}
+{{~ end ~}}
+
+{{ for i in 1..5
+  if i > 2
+    break
+  end
+end }}
+
+{{ for i in 1..5
+  if i == 2
+    continue
+  end
+}}
+[{{i}}]] step 
+{{ end }}
+
+This is a text
+{{~ ret ~}}
+This text will not appear
+
+{{ 1 -}}
+# invalid and gives no error so incorrect
+
+{{ 1 - }}
+# invalid and gives 'Expected expression after binary operator' error so correct
+
+{{ 1 - 2 | 3 }}
+# invalid and gives no error so incorrect
+
+{{ (1 -) + 5 }}
+# invalid and gives error so correct
+
+{{ (1 - 2) + 5 }}
+# valid and gives no error so correct
+
+{{ (1 - 2 + 5 }}
+# invalid and gives missing bracket so correct
+
+{{ ((1 - 2) + 5 }}
+# invalid and gives missing bracket so correct
+
+{{func sub
+   ret $0 - $1; end }}
+
+{{func sub ret $0 - $1; end }}
+
+{{func sub; ret $0 - $1; end }}
+
+{{func sub ret $0 - $1 end }}
+
+{{func sub
+   ret $0 - $1
+end}}
+
+{{func sub(x,y)
+   ret x - y
+end}}
+
+{{func sub(x, y, z = 1, w = 2)
+   ret x - y - z - w
+end}}
+
+{{ sub(x,y) = x - y }}
+
+{{
+innerSub = @sub  # Use the @ alias operator to allow to 
+                       # use a function without evaluating it
+x = 1 | innerSub 2 # x = x + 1
+}}
+
+{{
+    x = 5
+    case x
+      when 1, 2, 3
+          "Value is 1 or 2 or 3"
+      when 5
+          "Value is 5"
+      else
+          "Value is " + x
+    end
+}}`;
+
+        const initialScriptB = `Ticket #{{ ticket.id }} is confirmed.
+Assigned to: {{ agent.name }}.`;
+
+        let editorA, editorB;
+
+        require(['vs/editor/editor.main'], function () {
+
+            // Initialize Editor A (Sales)
+            editorA = new ScribanEditor('editor-a', {
+                value: initialScriptA,
+                variables: salesContext,
+                onChange: (val) => console.log('A Changed')
+            });
+
+            // Initialize Editor B (Support)
+            editorB = new ScribanEditor('editor-b', {
+                value: initialScriptB,
+                variables: supportContext,
+                onChange: (val) => console.log('B Changed')
+            });
+
+        });
+
+        window.checkValue = (id) => {
+            const val = id === 'a' ? editorA.editor.getValue() : editorB.editor.getValue();
+            alert(val);
+        };
+    </script>
+</body>
+
+</html>
